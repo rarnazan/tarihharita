@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Osmanlı • Çöküşten Cumhuriyet’e</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { TAU, lerp, smoothstep, spring, createRng, lerpColor } from "/core/runtime/motion.js";
+
+const chapters = [
+  {start:0, end:4.5, title:"Osmanlı"},
+  {start:4.5, end:9.5, title:"Karlofça Antlaşması", year:1699},
+  {start:9.5, end:14, title:"Berlin Kongresi", year:1878},
+  {start:14, end:19.2, title:"Mondros Ateşkesi", year:1918},
+  {start:19.2, end:24, title:"Cumhuriyet", year:1923}
+];
+const captions = [
+  ["Üç kıtaya yayılan Osmanlı’ya", "rakip güçler göz dikiyor."],
+  ["Karlofça’da Macaristan", "Avusturya’ya geçer."],
+  ["Balkanlar bağımsızlaşır,", "Kuzey Afrika elden gider."],
+  ["Savaştan sonra topraklar", "işgal ve paylaşım planına girer."],
+  ["Kurtuluş Savaşı’nın ardından", "Türkiye Cumhuriyeti kurulur."]
+].map((lines,i)=>({
+  start:chapters[i].start, end:i===0?3.7:chapters[i].end, text:lines.join(" "), lines
+}));
+const events = [
+  [0.08,"impact",.55,0],[1.48,"click",.43,-.4],[2.27,"click",.48,.22],
+  [3.72,"paper_flip",.68,0],[4.55,"stamp",.68,0],[5.92,"pop",.35,-.6],
+  [6.52,"pop",.35,.63],[7.06,"pop",.33,.12],[9.45,"whoosh",.53,-.25],
+  [9.73,"stamp",.7,0],[11.4,"paper_flip",.56,.35],[13.94,"whoosh",.58,.33],
+  [14.24,"stamp",.72,0],[16.76,"sub_drop",.56,0],[18.85,"riser",.46,0],
+  [19.45,"chime",.68,0],[20.45,"paper_flip",.52,-.18],[21.63,"chime",.36,.25]
+].map(([t,sfx,gain,pan])=>({t,sfx,gain,pan}));
+const st = new ExplainerStage({
+  id:"osmanli-cumhuriyet", title:document.title, duration:24.0, fps:30,
+  bg:"#20151E", chapters, captions, events
+});
+const g=st.ctx, ink="#20151e", gold="#e6b15b", ivory="#fff5dc", wine="#a32140";
+const {sin,cos,PI}=Math;
+const noCap=new URLSearchParams(location.search).get("nocap")==="1";
+const ease=(t,a,b)=>smoothstep(a,b,t);
+function at(x,y,s,fn,r=0,flip=1){
+  g.save(); g.translate(x,y); g.rotate(r); g.scale(s*flip,s); fn(); g.restore();
+}
+function opacity(a,fn){
+  if(a<=0) return;
+  g.save(); g.globalAlpha*=a; fn(); g.restore();
+}
+function paint(p,fill,edge,w){
+  if(fill){g.fillStyle=fill;g.fill(p)}
+  if(edge){g.strokeStyle=edge;g.lineWidth=w;g.stroke(p)}
+}
+function path(d,f=null,e=ink,w=4){paint(new Path2D(d),f,e,w)}
+function oval(x,y,rx,ry,f,e=null,w=3,r=0){
+  const p=new Path2D(); p.ellipse(x,y,rx,ry,r,0,TAU); paint(p,f,e,w);
+}
+function box(x,y,w,h,f){g.fillStyle=f;g.fillRect(x,y,w,h)}
+function gradient(x,y,X,Y,...colors){
+  const c=g.createLinearGradient(x,y,X,Y);
+  colors.forEach((v,i)=>c.addColorStop(i/(colors.length-1),v)); return c;
+}
+function glow(x,y,r,color){
+  const c=g.createRadialGradient(x,y,0,x,y,r);c.addColorStop(0,color);c.addColorStop(1,"transparent");
+  box(x-r,y-r,2*r,2*r,c);
+}
+function words(text,x,y,size,maxWidth,role="title",color="#fffdf7",width=.105){
+  g.save(); g.shadowOffsetY=Math.max(3,size*.043);
+  g.shadowColor=`rgba(24,13,22,${.65*g.globalAlpha})`;
+  st.drawText(text,x,y,{size,maxWidth,role,align:"center",baseline:"alphabetic",
+    family:'"Arial Black","Arial Rounded MT Bold","Avenir Next",Arial,sans-serif',
+    weight:900,color,strokeWidth:width*size,strokeColor:"#140e16"});
+  g.restore();
+}
+
+// A single stationary layer of dry pigment. Only the painted objects move beneath it.
+const grain=document.createElement("canvas");
+grain.width=grain.height=384;
+const gc=grain.getContext("2d"), im=gc.createImageData(384,384), rnd=createRng("press");
+for(let i=0;i<im.data.length;i+=4){
+  const v=rnd()<.48?8:255;
+  im.data.set([v,v,v,Math.floor(rnd()*12)],i);
+}
+gc.putImageData(im,0,0);
+const paper=g.createPattern(grain,"repeat");
+
+function jewel(x,y,r,c=wine){
+  oval(x,y,r,r,gradient(x-r,y-r,x+r,y+r,"#fff4ae",gold,"#a66227"),ink,2);
+  oval(x,y,r*.69,r*.69,c);
+  oval(x-r*.2,y-r*.28,r*.24,r*.2,ivory);
+}
+function crown(){
+  path("M-49 6Q-75-24-33-38Q0-59 33-38Q75-24 49 6Z","#ae2035","#522024",4);
+  path("M-49 6Q-75-24-33-38Q0-59 33-38Q75-24 49 6M0-44V-69M-9-60H9M-34 0Q-40-34 0-45Q40-34 34 0M0-44V0",null,gold,6);
+  path("M-49 18L-57-14L-28-1L0-22L28-1L57-14L49 18Q0 9-49 18Z",gold,ink,3);
+  jewel(0,0,9,"#2a7589");
+  for(const x of [-39,-23,23,39])oval(x,5,4,4,ivory);
+}
+function plume(t){
+  at(0,0,1,()=>{
+    path("M0 0Q7-67-50-111L-54-97L-78-125Q-90-71-58-47L-71-49Q-45-22-24-23L-32-17Z","#f4e3c8",ink,3);
+    path("M0 0Q-22-47-65-97M-28-49L-32-78M-43-66L-62-69",null,"#b38d7a",3);
+  },.06*sin(t*4));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// KIYAFET SETLERİ · Cast presets
+// Four paper puppets (0 = seated ruler, 1 and 2 = table guests, 3 = foreground).
+// To dress them for another topic, change CAST_ID or open the page with ?cast=<id>.
+// Every costume is a small spec: coat · cloth · hat · facial hair.
+// The people are fictional personifications, never portraits of real individuals.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC={
+  // Osmanlı sarayı
+  padisah:  {coat:"kaftan", cloth:"#efe3c8", under:"#a32140", fur:"#e8dcc4", hat:"turban", hatColor:"#a32140", beard:"#ece6da"},
+  vezir:    {coat:"kaftan", cloth:"#7a2a3c", under:"#efe3c8", fur:"#cdbfa3", hat:"kavuk",  hatColor:"#8a2b3d", beard:"#6b5a4a"},
+  yeniceri: {coat:"uniform",cloth:"#27427a", trim:"#e6b15b", hat:"borek",  stache:"#2b211c"},
+  // 19. yüzyıl · Tanzimat
+  sultanFes:{coat:"uniform",cloth:"#2b2f4a", trim:"#e6b15b", hat:"fes",    stache:"#2b211c", beard:"#2b211c"},
+  pasaFes:  {coat:"frock",  cloth:"#2e2a33", hat:"fes",      stache:"#4b3a30"},
+  // Cumhuriyet dönemi (genel, portre değil)
+  millici:  {coat:"uniform",cloth:"#56573f", trim:"#cbb877", hat:"kalpak", hatColor:"#56573f", stache:"#3a2d25"},
+  subay:    {coat:"uniform",cloth:"#3b4a3a", trim:"#e6b15b", hat:"subay",  stache:"#3a2d25"},
+  devletAdami:{coat:"frock",cloth:"#2a2a35", hat:"sapka",    stache:"#3a2d25"},
+  // Yabancı güçler
+  avusturya:{coat:"lace",   cloth:"#2a2733", hat:"plume",    wig:"#6a4a38", stache:"#5a3d2d", goatee:true},
+  rus:      {coat:"frog",   cloth:"#316251", fur:"#9b8672",  hat:"kalpak", hatColor:"#316251", beard:"#8a5a3a"},
+  itilaf:   {coat:"frock",  cloth:"#27395b", hat:"silindir", stache:"#3b2a24", monocle:true}
+};
+const CASTS={
+  osmanli:    [SPEC.padisah, SPEC.avusturya, SPEC.rus, SPEC.itilaf],
+  tanzimat:   [SPEC.sultanFes, SPEC.avusturya, SPEC.rus, SPEC.itilaf],
+  cumhuriyet: [SPEC.millici, SPEC.pasaFes, SPEC.subay, SPEC.devletAdami]
+};
+const CAST_ID=new URLSearchParams(location.search).get("cast")||"osmanli";
+const CAST=CASTS[CAST_ID]||CASTS.osmanli;
+
+const furTrim=(c,y=76)=>{
+  path(`M-62 ${y}Q0 ${y+58} 62 ${y}L74 ${y+18}Q0 ${y+96} -74 ${y+18}Z`,c,ink,4);
+  for(let i=-5;i<=5;i++)path(`M${i*12} ${y+18+Math.abs(i)*2}l${i*1.4} 14`,null,"#00000030",2);
+};
+function costume(kind,spec){
+  const noble=kind===3, cloth=spec.cloth, trim=spec.trim||gold;
+  // Keep the foreground coat continuous all the way past the portrait crop.
+  const hem=noble?420:253, halfWidth=noble?157:141;
+  path(`M-141 253Q-131 108-82 85L-45 69H45L82 85Q131 108 141 253L${halfWidth} ${hem}H-${halfWidth}Z`,
+    gradient(-122,207,107,128,"#281829",cloth,cloth),ink,6);
+  path(`M-141 253Q-128 110-80 87L-46 70Q-86 127-67 253V${hem}H-${halfWidth}ZM87 253Q108 186 82 97Q125 129 141 253L${halfWidth} ${hem}H87Z`,"#29142655",null);
+  const sleeves=(fn)=>{for(const side of [-1,1]) at(0,0,1,fn,0,side)};
+  switch(spec.coat){
+    case "kaftan":{
+      path("M-53 72L0 177L53 72Z",spec.under,ink,4);
+      for(let i=0;i<6;i++)path(`M-30 ${106+i*17}Q0 ${116+i*17} 30 ${106+i*17}`,null,gold,4);
+      for(let i=0;i<5;i++)oval(0,114+i*17,3.6,3.6,gold,ink,1.5);
+      furTrim(spec.fur);
+      sleeves(()=>{
+        path("M-120 150Q-100 112-70 96",null,gold,7);
+        path("M-132 190Q-110 140-84 120",null,trim,4);
+      });
+      jewel(0,132,13,wine);
+      break;}
+    case "uniform":{
+      path("M-48 70Q0 98 48 70L44 108Q0 132 -44 108Z",gradient(0,70,0,120,cloth,"#00000055"),trim,4);
+      for(let i=0;i<4;i++)oval(0,138+i*26,6,6,trim,ink,2);
+      sleeves(()=>{
+        path("M-116 96L-70 80L-60 102L-104 122Z",trim,ink,3);
+        for(let i=0;i<6;i++)path(`M${-112+i*8} ${103-i*3}l-5 18`,null,"#fff3c4",3);
+        path("M-132 214Q-124 168-100 140",null,trim,5);
+      });
+      at(-56,162,.8,()=>{path("M0-28L8-9L28-10L12 4L18 24L0 13L-18 24L-12 4L-28-10L-8-9Z",ivory,trim,3);jewel(0,0,8)});
+      break;}
+    case "frock":{
+      path("M-47 72L0 150L47 72Z",ivory,ink,4);
+      path("M-47 72L-24 56L-6 88L-24 96ZM47 72L24 56L6 88L24 96Z","#ffffff",ink,3);
+      path("M-17 100L0 94L17 100L17 116L0 110L-17 116Z","#181420",ink,3);
+      oval(0,105,5,5,"#181420",ink,2);
+      sleeves(()=>{
+        path("M-43 75L-78 92L-64 112L-82 132L-12 214L0 152Z","#00000040",ink,3);
+        path("M-43 75L-70 96L-48 108L-64 122L0 181Z",cloth,ink,3);
+        path("M-64 122L0 181",null,"#ffffff55",3);
+        for(let i=0;i<3;i++)oval(-18,160+i*24,5,5,gold,ink,2);
+      });
+      path("M-72 130Q-66 150-64 164",null,"#c33c4f",5);
+      jewel(-62,170,10,"#c33c4f");
+      break;}
+    case "lace":{
+      path("M-47 70L-30 104L-40 124L-22 134L-24 164L0 182L24 164L22 134L40 124L30 104L47 70Q0 96-47 70Z",ivory,ink,4);
+      for(let i=0;i<5;i++)path(`M${-20+i*10} 110q-3 16 0 26`,null,"#c6b49b",2.4);
+      sleeves(()=>{
+        path("M-43 75L-72 98L-46 107L-63 122L0 181Z",cloth,ink,3);
+        path("M-43 75L-60 92M-63 122L-20 160",null,trim,4);
+        for(let i=0;i<4;i++)oval(-26,170+i*20,5,5,gold,ink,2);
+      });
+      path("M-68 78Q0 196 68 78",null,gold,5);
+      for(let i=-4;i<=4;i++)oval(i*13,98+Math.abs(i)*0+ (i*i)*3.2+40-(16-i*i)*.2,4,4,gold,ink,1.5);
+      jewel(0,186,13,wine);
+      break;}
+    case "frog":{
+      furTrim(spec.fur,70);
+      for(let i=0;i<5;i++){
+        const y=118+i*24, w=44+(i%2)*6;
+        path(`M${-w} ${y}H${w}`,null,gold,7);
+        oval(-w,y,5,5,gold,ink,2);oval(w,y,5,5,gold,ink,2);
+        path(`M${-w-4} ${y-8}q-8 8 0 16M${w+4} ${y-8}q8 8 0 16`,null,"#fff3c4",2);
+      }
+      sleeves(()=>{
+        path("M-132 214Q-124 168-100 140",null,gold,6);
+        path("M-112 122Q-94 100-70 96",null,gold,5);
+      });
+      break;}
+    default:
+      path("M-53 72L0 177L53 72Z",ivory,ink,4);
+  }
+}
+
+function wig(c){
+  oval(-26,-20,99,105,c,ink,5);
+  for(let i=0;i<6;i++){
+    const cx=-91+Math.abs(i-2)*9, cy=61-i*28;
+    oval(cx,cy,27,25,c,ink,3);
+    at(cx,cy,1,()=>path("M-15 8C-23-14 12-19 12-2Q11 12 0 7Q-6 4-1-3",null,"#00000040",3));
+  }
+}
+function headgear(spec,t){
+  const hc=spec.hatColor;
+  switch(spec.hat){
+    case "turban":
+      path("M-90-36Q-112-96-46-128Q8-148 66-122Q116-98 100-34Q6-64-90-36Z",gradient(-90,-140,96,-40,"#ffffff",ivory,"#d5c3a0"),ink,5);
+      for(let i=0;i<3;i++)path(`M${-84+i*5} ${-50-i*21}Q6 ${-84-i*21} ${96-i*4} ${-54-i*21}`,null,"#b9a67c",4);
+      path("M-88-44Q6-76 98-48L100-34Q6-64-90-36Z",hc||wine,ink,3);
+      jewel(12,-58,16);
+      at(18,-72,1,()=>plume(t),.32); at(22,-72,.8,()=>plume(t+1),.92);
+      break;
+    case "kavuk":
+      path("M-66-40L-76-158Q8-176 84-156L76-40Q4-26-66-40Z",hc||"#8a2b3d",ink,5);
+      path("M-76-158Q8-176 84-156Q8-140-76-158Z","#00000040",ink,3);
+      path("M-82-62Q4-86 86-60Q98-46 78-38Q6-62-72-40Q-90-48-82-62Z",ivory,ink,4);
+      path("M-76-78Q4-100 82-76",null,"#cdbb98",3);
+      jewel(8,-56,11,wine);
+      break;
+    case "borek":
+      path("M-70-40Q-84-120-26-150Q30-162 72-122L76-40Q4-24-70-40Z",gradient(-70,-150,76,-40,"#fffaf0",ivory,"#d8cbb0"),ink,5);
+      path("M-70-56Q-136-60-134 34L-98 22Q-98-26-68-40Z",ivory,ink,4);
+      path("M-70-52Q4-30 76-54",null,gold,6);
+      path("M52-62L66-96L82-62Z",gold,ink,3);
+      jewel(60,-56,10,"#2a7589");
+      break;
+    case "fes":
+      path("M-70-44L-52-138H58L80-44Q4-24-70-44Z",gradient(-70,0,80,0,"#a81623","#e0323f","#a81623"),ink,5);
+      path("M-52-138Q3-152 58-138Q3-124-52-138Z","#8a101c",ink,3);
+      path("M4-141Q54-152 78-100L74-72",null,"#16101a",5);
+      path("M70-76h10l-2 26h-6Z","#16101a",ink,2);
+      break;
+    case "kalpak":
+      path("M-84-40L-80-150Q4-172 90-148L98-40Q4-22-84-40Z",gradient(-84,-150,98,-40,"#7b6552","#a28c76","#6d5846"),ink,5);
+      for(let i=0;i<9;i++)path(`M${-70+i*17} ${-48-(i%3)*4}l${(i%2?4:-4)} -${34+(i%4)*12}`,null,"#00000030",3);
+      path("M-80-150Q4-172 90-148Q4-130-80-150Z",hc||"#316251",ink,4);
+      path("M-4-150L6-128",null,gold,3);
+      jewel(-2,-62,10,wine);
+      break;
+    case "silindir":
+      path("M-62-58L-56-180Q8-192 68-178L76-56Q4-40-62-58Z",gradient(-62,0,76,0,"#2a2530","#17141c","#0f0d14"),ink,5);
+      path("M-60-84Q8-68 76-84L76-70Q8-54-60-70Z",wine,ink,3);
+      path("M-104-44Q4-16 114-50L102-64Q4-38-94-60Z","#17141c",ink,4);
+      path("M-48-170Q-46-110-44-78",null,"#ffffff30",5);
+      break;
+    case "plume":
+      path("M-70-58Q-60-150 10-152Q82-148 86-56Z","#17141c",ink,5);
+      path("M-138-48Q-60-100 0-106Q88-110 142-52Q70-8-8-30Q-86-22-138-48Z","#201b26",ink,5);
+      path("M-60-70Q10-52 80-70",null,gold,5);
+      jewel(14,-64,12,"#2a7589");
+      at(22,-138,1.1,()=>plume(t),.55); at(30,-140,.9,()=>plume(t+1),1.1); at(14,-140,.8,()=>plume(t+2),.1);
+      break;
+    case "sapka":
+      path("M-64-52Q-64-128 4-132Q62-132 74-56Q4-36-64-52Z","#6d6258",ink,5);
+      path("M-52-124Q4-110 66-122",null,"#00000040",4);
+      path("M-66-70Q4-48 76-72L74-58Q4-36-64-56Z","#1f1a1c",ink,3);
+      path("M-112-46Q4-14 122-50Q104-72 4-62Q-96-74-112-46Z","#7d7266",ink,5);
+      break;
+    case "subay":
+      path("M-96-40Q-92-104 0-120Q84-124 106-60L112-40Q4-14-96-40Z","#2b3b4a",ink,5);
+      path("M-94-48Q4-22 108-52",null,gold,5);
+      path("M62-48L138-36Q142-20 108-26L58-30Z","#1d1a1f",ink,4);
+      jewel(36,-62,11,wine);
+      break;
+    default: break;
+  }
+}
+function facialHair(spec,kind){
+  if(spec.beard){
+    path("M-62 30Q-86 120 18 124Q104 118 94 26Q64 76 20 70Q-30 74-62 30Z",spec.beard,ink,4);
+    path("M-20 100Q20 112 62 96",null,"#00000030",3);
+  }
+  const m=spec.stache||spec.beard;
+  if(m){
+    at(33,37,kind===3?1:.82,()=>{
+      path("M0-6Q-12-21-37 0Q-65 19-79-2Q-72 39-22 22L0 10Q41 39 62 11L70-10Q53 14 34-2Q11-21 0-6Z",m,ink,4);
+      path("M-57 13Q-36 14-18 0M12 0Q38 18 54 10",null,"#ffffff40",3);
+    });
+  }else path("M22 39Q43 29 63 40",null,ink,4);
+  if(spec.goatee)path("M20 70Q36 104 54 70Q38 78 20 70Z",spec.stache,ink,3);
+  if(spec.monocle){
+    oval(58,2,19,19,"#ffffff25","#d9b25a",3);
+    path("M70 20Q86 60 74 92",null,"#d9b25a",2);
+  }
+}
+function puppet(kind,x,y,s,t,look=1,tilt=0){
+  const spec=CAST[kind], noble=kind===3, lady=kind===0;
+  const phase=t*2.7+kind*3;
+  const cue=[1.48,2.27,2.95,3.14][kind];
+  const lean=ease(t,cue-.53,cue)-ease(t,cue+.1,cue+.72);
+  const loss=ease(t,15.25,16.81);
+  const flinch=noble ? ease(t,2.22,2.45)-ease(t,2.48,3.19)+loss : 0;
+  at(x,y,s,()=>{
+    costume(kind,spec);
+    at(lean*9-flinch*8,2*sin(phase)+lean*7-flinch*6,1,()=>{
+      if(spec.wig)wig(spec.wig);
+      // The brim and the far cheek are two hard cel shadows. Keep a narrow
+      // strip of light along the side facing the arched window.
+      const face=new Path2D();face.ellipse(0,0,94,88,0,0,TAU);
+      paint(face,gradient(-60,54,71,-38,"#e6ab9b","#ffead5","#fff9ee"),ink,6);
+      g.save();g.clip(face);
+      path("M-99-90H-19Q-61 50 63 63L17 99H-103Z",noble?"#42253886":"#792e4355",null);
+      path("M-100-93H103V-26L30-18L-95 28Z","#40203661",null);
+      path("M-95-22Q-96 47-34 81",null,"#ffda9a",10);
+      g.restore();
+      facialHair(spec,kind);
+      headgear(spec,t);
+      const blink=1-.96*Math.pow(Math.max(0,cos(2.85*t+kind*2+1.51)),110);
+      const glance=3+5*sin(t*1.7+kind)+6*(ease(t,cue-.85,cue-.69)-ease(t,cue-.06,cue+.23));
+      for(const [i,ex] of [8,60].entries()){
+        const ey=4+lean*5+(i?1:0);
+        oval(ex+glance,ey,8.2,(noble?12+4*flinch:13)*blink,"#120e17");
+        if(blink>.6)oval(ex+glance+3,ey-6,2.4,2.8,"#fff");
+        const angle=noble?.13-.6*flinch:lady?.26:.36+.1*lean;
+        at(ex,ey-14-flinch*7+sin(phase)*2,1,()=>path("M-23-3L22-1L23 5L-14 2Z","#170f18",ink,2),
+          (i?-1:1)*angle);
+      }
+    },tilt+.027*sin(phase)+lean*.1-flinch*.13);
+  },0,look);
+}
+
+const join=(...arcs)=>arcs.flatMap((a,i)=>i?a.slice(1):a);
+const rev=a=>a.slice().reverse();
+const AB=[[230,185],[190,148]];
+const NWo=[[190,148],[206,119],[221,92],[264,68],[336,64],[432,64]];
+const NEo=[[432,64],[494,74],[533,115]];
+const Wcoast=[[533,115],[521,139],[502,158],[478,180],[470,195],[482,211]];
+const Bosp=[[482,211],[503,220],[509,220]];
+const BlackN=[[509,220],[540,221],[571,216],[619,206],[652,204],[679,219],[718,226],[761,226],[780,226],[806,212]];
+const EastN=[[806,212],[821,217],[833,222],[842,234],[864,232],[878,242],[871,262],[876,279],[869,301]];
+const EastS=[[869,301],[888,324],[902,340],[900,363],[917,383],[946,402],[955,431],[960,447],[960,465],[936,484],[888,533],[835,588],[799,640],[662,586]];
+const EgS=[[662,586],[600,615],[559,615],[408,615]];
+const LibS=[[408,615],[276,574],[156,533],[48,482],[36,420],[7,379],[10,318],[43,301],[67,305],[120,328],[192,320],[235,296]];
+const Ion=[[235,296],[264,281],[269,250],[274,236],[274,219],[266,203],[242,192],[230,185]];
+const cutH=[[190,148],[240,144],[278,146],[302,135],[326,121],[360,117],[398,121],[432,113],[432,64]];
+const cutB=[[235,296],[300,314],[360,330],[420,332],[449,316],[439,287],[430,258],[425,240],[430,229],[442,219],[461,214],[482,211]];
+const cutL=[[408,615],[408,418],[384,379],[336,353],[283,324],[235,296]];
+const cutE=[[662,586],[655,513],[648,461],[631,424],[600,383],[504,369],[427,385],[408,418],[408,615]];
+const cutBr=[[869,301],[821,301],[811,322],[792,359],[744,398],[696,400],[670,390],[650,387],[624,385],[600,383]];
+const cutTr=[[869,301],[821,301],[792,305],[744,312],[696,314],[677,316],[636,328],[552,330],[492,328],[461,314],[439,287]];
+const cutEtail=[[600,383],[504,369],[427,385],[408,418]];
+const cutLtail=[[408,418],[384,379],[336,353],[283,324],[235,296]];
+const cutBhead=[[235,296],[300,314],[360,330],[420,332],[449,316],[439,287]];
+const cutEhead=[[662,586],[655,513],[648,461],[631,424],[600,383]];
+const EastSmid=[[869,301],[888,324],[902,340],[900,363],[917,383],[946,402],[955,431],[960,447],[960,465],[936,484],[888,533],[835,588],[799,640],[662,586]];
+const habs=[[-168,-20],[432,-20],[432,64],[336,64],[264,68],[221,92],[206,119],[190,148],[230,185],[202,174],[173,162],[154,137],[137,131],[106,137],[48,123],[-168,123]];
+const rus=[[432,-20],[1044,-20],[1044,267],[912,267],[878,242],[864,232],[842,234],[833,222],[806,212],[732,174],[624,160],[552,127],[533,115],[494,74],[432,64]];
+const fra=[[-192,277],[14,305],[10,318],[7,379],[36,420],[48,482],[156,533],[276,574],[408,615],[408,902],[-192,902]];
+const bri=[[408,615],[559,615],[600,615],[662,586],[732,677],[732,902],[408,902]];
+const seaBlack=[[509,220],[503,220],[482,211],[470,195],[478,180],[502,158],[521,139],[533,115],[564,111],[600,121],[617,137],[655,141],[684,137],[715,150],[761,172],[792,185],[806,212],[780,226],[761,226],[718,226],[679,219],[652,204],[619,206],[571,216],[540,221]];
+const seaMarmara=[[509,220],[511,226],[526,231],[504,238],[475,238],[446,236],[439,245],[437,238],[463,228],[502,226]];
+const seaMed=[[77,308],[108,295],[142,283],[182,283],[192,289],[204,277],[218,264],[221,238],[252,244],[214,223],[197,207],[132,172],[106,139],[137,131],[154,137],[173,162],[202,174],[230,185],[242,192],[266,203],[274,219],[274,238],[286,252],[305,267],[324,281],[314,297],[329,310],[348,320],[362,314],[384,294],[384,285],[358,260],[360,234],[382,246],[394,228],[430,229],[449,238],[442,245],[437,260],[446,281],[458,279],[466,308],[487,312],[504,316],[545,310],[576,322],[638,312],[677,316],[667,338],[660,371],[648,394],[641,408],[634,420],[583,424],[552,420],[526,426],[413,418],[384,408],[350,394],[336,390],[290,408],[276,445],[216,431],[168,402],[125,392],[50,371],[55,357],[60,334],[72,310]];
+const seaRed=[[588,449],[607,482],[624,513],[655,564],[696,625],[734,685],[773,748],[828,795],[850,808],[845,789],[830,748],[804,701],[768,646],[746,615],[720,568],[691,533],[662,504],[646,488],[631,498],[619,486],[600,465]];
+const seaGulf=[[955,451],[982,451],[1015,472],[1051,504],[1080,523],[1080,574],[1046,570],[1015,541],[996,517],[972,484]];
+const nile=[[595,615],[590,543],[557,502],[557,461],[557,441]];
+const tigris=[[787,291],[828,318],[852,349],[874,383],[900,410],[936,431]];
+const euphrates=[[732,312],[763,338],[797,359],[840,394],[876,410],[924,431],[955,441]];
+const danube=[[204,84],[262,92],[264,123],[295,146],[348,154],[408,164],[468,160],[499,144]];
+const IST=[502,222];
+const ANAT=[677,283];
+const SHIP=[372,363];
+const COMPASS=[960,748];
+const desL=[[36,441],[144,461],[264,461],[396,472],[396,595],[276,564],[156,523],[48,476]];
+const desA=[[720,410],[840,400],[924,461],[936,484],[888,533],[835,588],[799,636],[749,605],[732,533],[708,472]];
+const rangeCarp=[[348,74],[389,94],[422,115],[418,135],[374,139]];
+const rangeDin=[[211,152],[245,172],[278,193],[302,213]];
+const rangeBal=[[350,178],[408,189],[466,191]];
+const rangePindus=[[312,238],[326,260],[338,277]];
+const rangePontic=[[552,226],[624,221],[686,234],[744,238],[792,236]];
+const rangeTaurus=[[528,308],[588,312],[648,295],[708,291],[768,283],[816,287],[852,297]];
+const rangeLeb=[[670,359],[679,379]];
+const rangeZagros=[[883,308],[902,338],[926,373],[948,400]];
+const rangeHejaz=[[734,554],[756,619]];
+const outline=join(AB,NWo,NEo,Wcoast,Bosp,BlackN,EastN,EastS,EgS,LibS,Ion);
+const habsburg="#ecae49",rusya="#398572",balkan="#8a63b0",fransa="#5d8fc4",ingiliz="#36567B",turk="#ce2d49";
+// Every parcel is [start, colour, outer arc, inner arc]. Neighbouring parcels reuse the
+// same drawn edges, so no gap or overlap opens between two transfers.
+const parcels=[
+  [5.03,habsburg,NWo,cutH],                                                   // 1699 Macaristan
+  [10.07,balkan,join(Ion,AB,cutH,NEo,Wcoast),cutB],                           // Balkanlar
+  [10.65,fransa,LibS,cutL],                                                   // Tunus + Libya
+  [11.25,ingiliz,EgS,cutE],                                                   // Mısır
+  [14.52,ingiliz,join(EastS,cutEhead),cutBr],                                 // Irak, Filistin, Hicaz
+  [15.02,fransa,join(cutBr,cutEtail,cutLtail,cutBhead),cutTr]                 // Suriye + Kilikya
+];
+const poland=turk;
+// Interpolate along arc length, retaining every corner from both polylines.
+function arc(points){
+  const p=points.map(([x,y])=>new THREE.Vector2(x,y));
+  const d=[0];
+  for(let i=1;i<p.length;i++) d.push(d[i-1]+p[i].distanceTo(p[i-1]));
+  const u=d.map(a=>a/d.at(-1));
+  return {u,point(v){
+    const i=Math.max(1,u.findIndex(a=>a>=v));
+    return p[i-1].clone().lerp(p[i],(v-u[i-1])/(u[i]-u[i-1]));
+  }};
+}
+const fronts=parcels.map(([start,fill,outer,inner])=>{
+  const a=arc(outer), b=arc(inner);
+  const corners=[...new Set([...a.u,...b.u])].sort((x,y)=>x-y);
+  const pairs=corners.map(u=>[a.point(u),b.point(u)]);
+  return {start,fill,outer,inner,edge:k=>pairs.map(([v,w])=>[lerp(v.x,w.x,k),lerp(v.y,w.y,k)])};
+});
+function polygon(points,fill,e=ink,w=3,project=null,close=true){
+  const p=new Path2D();
+  points.forEach((v,i)=>{
+    const [x,y]=project?project(...v):v;
+    if(i===0)p.moveTo(x,y);else p.lineTo(x,y);
+  });
+  if(close)p.closePath();
+  paint(p,fill,e,w); return p;
+}
+function compass(x,y,s){
+  at(x,y,s,()=>{
+    oval(0,0,52,52,null,"#713f31",3);oval(0,0,45,45,null,"#713f31",1);
+    for(let i=0;i<32;i++)at(0,0,1,()=>{
+      path("M0-45V-51",null,"#713f31",1.4);
+      if(i%4===0){
+        const h=i%8?44:73;
+        polygon([[-10,0],[0,-h],[10,0]],ivory,"#5b322a",2);
+        polygon([[0,0],[0,-h],[10,0]],"#65312e",null);
+      }
+    },i*TAU/32);
+    jewel(0,0,10);
+  });
+}
+
+// The same land outline is projected onto the sheet in the salon and on
+// the flat atlas. Z comes from the hinge angle of the sheet above the table.
+const camera=new THREE.PerspectiveCamera(42,1,1,5000);
+const point=new THREE.Vector3(),hinge=new THREE.Matrix4();
+function sheet(P,q){
+  const x=lerp(P?482:818,P?540:1130,q), y=lerp(P?1256:784,P?854:410,q);
+  const k=lerp(P?.84:1.04,1.03,q);
+  const lens=1540;
+  camera.position.set(0,0,lens);camera.updateMatrixWorld();
+  hinge.makeRotationFromEuler(new THREE.Euler((P?-1.02:-1.16)*(1-q),.09*(1-q),.2*(1-q)));
+  const unit=lens*Math.tan(camera.fov*PI/360);
+  function project(u,v){
+    point.set(u-510,379-v,0).applyMatrix4(hinge).project(camera);
+    return [x+point.x*unit*k,y-point.y*unit*k];
+  }
+  const corners=[[-62,-40],[1074,-40],[1074,796],[-62,796]];
+  g.save(); g.shadowColor="#160710cc"; g.shadowBlur=21; g.shadowOffsetY=20;
+  g.translate(-3,9);
+  polygon(corners,"#a25d39","#421f23",7,project);g.restore();
+  polygon(corners,gradient(x-444,y-154,x+380,y+186,"#b77b52","#ffe0ac","#f3c98e"),"#4f2925",6,project);
+  for(const b of [22,34])polygon([[-62+b,-40+b],[1074-b,-40+b],[1074-b,796-b],[-62+b,796-b]],null,"#834531",b===22?4:1.5,project);
+  for(let i=0;i<11;i++)polygon([[25+i*97,6],[25+i*97,744]],null,"#72332135",1,project,false);
+  for(let i=0;i<8;i++)polygon([[-10,45+i*95],[1020,45+i*95]],null,"#72332135",1,project,false);
+  for(let i=0;i<25;i++){
+    const a=15+i*41;
+    polygon([[a,8],[a,26],[a+10,26],[a+10,8]],"#7d4232",null,0,project);
+    polygon([[a,748],[a,730],[a+10,730],[a+10,748]],"#7d4232",null,0,project);
+  }
+  polygon(outline,lerpColor("#d77656",poland,q),"#612130",5,project);
+  g.save();g.setLineDash([8,4]);
+  for(const cut of [cutH,cutB,cutL,cutE,cutBr,cutTr])
+    polygon(cut,null,"#752e2fbe",2.6,project,false);
+  g.restore();
+  for(const a of [315,688]){
+    polygon([[a-52,-33],[a,-33],[a,789],[a-52,789]],"#6f1a2822",null,0,project);
+    polygon([[a,-33],[a,789]],null,"#fff4ca94",3,project,false);
+  }
+  const [cx,cy]=project(...COMPASS);
+  at(cx,cy,.84,()=>{g.scale(1,.58+.42*q); compass(0,0,1)});
+  const [wx,wy]=project(...IST);
+  oval(wx,wy,12,8,ivory,ink,4);
+  const pen=project(...ANAT);
+  at(...pen,.86,()=>emblem(.8),-.12);
+}
+function drape(x,side,W,H,t){
+  at(x,0,1,()=>{
+    g.scale(W/350,H/1080);
+    const shift=8*sin(t*1.6);
+    const velvet=gradient(0,0,330,0,"#390b1b","#8d122d","#c03946","#651126","#af203d","#55091f");
+    path("M-40-70H360Q350 297 110 572Q222 789 277 1120H-40Z",velvet,"#36121f",6);
+    for(let i=0;i<5;i++){
+      const a=62*i+21;
+      path(`M${a+shift} -25Q${a+58} 287 ${52+i*12} 562Q${a*.62} 797 ${a*.8} 1100`,null,"#3b061c99",12);
+      path(`M${a+13+shift} -25Q${a+72} 287 ${62+i*12} 556`,null,"#f3696a70",6);
+    }
+    path("M352-20Q350 302 98 565Q205 771 266 1100",null,gold,8);
+    path("M0 620Q123 631 145 538Q181 572 164 684",null,"#643023",18);
+    path("M0 620Q123 631 145 538Q181 572 164 684",null,gold,11);
+    at(164,684,1,()=>{
+      path("M-5 0L-27 100Q0 118 27 100L5 0Z",gold,"#6a3223",4);
+      jewel(0,0,17);
+    },.05*sin(t*2));
+  },0,side);
+}
+function palace(W,H,P,t){
+  box(-70,-70,W+140,H+140,gradient(0,0,0,H,"#12182b","#36596a","#24303a"));
+  for(let j=0;j<H/120;j++)for(let i=0;i<W/112;i++){
+    at(112*i+(j%2)*56,120*j,1,()=>{
+      path("M0-37Q-20-15 0 21Q23-19 0-37M0 24C-29-28-44 13-26 12Q-16 8-19 3M0 24C29-28 44 13 26 12Q16 8 19 3M-13 24H13",null,"#eeb97e39",3);
+    });
+  }
+  for(const side of [-1,1]){
+    at(W*(.5+.335*side),0,P?.87:1,()=>{
+      const h=P?1660:990;
+      path(`M-191 ${h}V267A191 191 0 0 1 191 267V${h}Z`,gradient(0,30,0,h,"#ffa497","#ffecbe","#f0ad84"),"#603544",28);
+      path(`M-191 ${h}V267A191 191 0 0 1 191 267V${h}M0 85V${h}M-181 279H181M-181 514H181M-181 742H181M-143 154L0 279L143 154`,null,"#b46f50",14);
+      glow(0,364,391,"#fff6c899");
+    });
+  }
+  const bw=P?352:432;
+  at(P?W/2:868,0,1,()=>{
+    const h=P?1020:758;
+    box(-bw/2-20,0,bw+40,h+22,"#632533");
+    box(-bw/2,0,bw,h,gradient(-bw/2,0,bw/2,0,"#641027","#b62544","#761329"));
+    for(const d of [0,15,32])path(`M${d-bw/2} -1V${h-d}H${bw/2-d}V-1`,null,gold,d===0?12:3);
+    at(0,P?503:368,1.9,()=>emblem(1));
+  });
+  // A raking window light separates the back wall from the table.
+  const shaft=gradient(W*.88,100,W*.4,H*.7,"#ffe1b066","#fff3c600");
+  for(const x of [0,173])polygon([[W-316+x,-50],[W-164+x,-50],[W*.38+x,H],[W*.24+x,H]],shaft,null);
+  glow(W*.85,319,440,"#ffdfad80");
+  for(let i=0;i<6;i++)at(W*i/6,-9,W/1920,()=>{
+    path("M-5-24H325Q285 62 160 72Q40 58-5-24Z","#671026",ink,6);
+    path("M-5-24Q41 58 160 72Q285 62 325-24",null,gold,6);
+    path("M13-16Q144 97 306-17",null,"#b63348",9);
+  });
+  for(const side of [-1,1])drape(side===1?0:W,side,P?186:345,H,t);
+}
+function chair(x,y,s){
+  at(x,y,s,()=>{
+    path("M-158 365L-175-37Q-202-179-106-151Q-37-206 65-142Q105-155 109-61L123 365Z",
+      gradient(-96,-122,12,228,"#b62641","#570e21","#42152a"),"#4f2023",23);
+    path("M-153 365L-172-42Q-200-171-106-143Q-42-205 64-134Q102-152 104-60",null,gold,11);
+    for(let i=0;i<8;i++)jewel(-157+i*2,28+41*i,6);
+    path("M-192 525Q-159 270-93 195L-9 152L90 296L90 525Z","#ede7da",ink,7);
+    path("M-167 301Q-188 265-147 260L-35 291L-39 319L-153 293L-163 479H-191Z",gold,"#6f3425",6);
+    jewel(-151,280,17);
+  },-.101);
+}
+function glove(x,y,r,s,cloth,ax,ay){
+  // Sleeve reaches from the shoulder to the rotating cuff.
+  const bx=x-70*s*cos(r),by=y-70*s*sin(r);
+  g.save();
+  g.beginPath();g.moveTo(ax,ay);g.quadraticCurveTo(ax,by-30,bx,by);
+  g.strokeStyle=ink;g.lineWidth=69*s;g.stroke();
+  g.strokeStyle=cloth;g.lineWidth=60*s;g.stroke();
+  g.strokeStyle="#10082238";g.lineWidth=15*s;g.stroke();
+  g.restore();
+  at(x,y,s,()=>{
+    path("M-90-12Q-95 31-31 30L32 27L68 13L51 43L-20 55L-101 44Z","#2d0d2847",null);
+    path("M-83-30L-30-31L-21 27L-83 27Q-111-2-83-30Z",cloth,ink,5);
+    path("M-56-35L-46 22",null,gold,7);
+    path("M-36-38L-15-33L-9 32L-31 29Z",ivory,ink,4);
+    path("M-16-21Q14-45 36-24L76 10Q79 21 64 22L28 6Q32 37-10 21Z","#ffefe3",ink,5);
+    path("M-12 8Q13 23 27 6L70 20L64 22L28 6Q32 37-10 21Z","#bc8978",null);
+    path("M26 5L13-2",null,"#ac827c",3);
+    jewel(-69,-5,7);
+  },r);
+}
+function court(t,W,H,P){
+  const q=ease(t,3.64,4.52), track=ease(t,.31,3.39), back=1-q;
+  const pan=(track-.5)*(P?18:72);
+  st.useCamera({zoom:1+(.041+.035*track+q*.13)*back,x:pan*back,y:q*back*117},()=>{
+    at(pan*.43*back,0,1,()=>palace(W,H,P,t));
+    if(P){
+      puppet(1,338,685,1.23,t,1,.13);
+      puppet(2,736,736,1.19,t,-1,.19);
+      chair(193,981,1.1);
+      puppet(0,192,917,1.21,t,1,.14);
+    }else{
+      puppet(1,607,432,1.12,t,1,.17);
+      puppet(2,1134,480,1.13,t,-1,.2);
+      chair(241,528,1.12);
+      puppet(0,245,495,1.28,t,1,.15);
+    }
+    const top=P?1034:589, farX=P?332:W*.226;
+    // The near edge is wider and steeply foreshortened. Clip the inlay and
+    // the four cast shadows so they cannot leak onto the chair or costumes.
+    const table=polygon([[-205,H+170],[farX,top-10],[W*.753,top+71],[W+480,H+90],[W+500,H+460],[-210,H+460]],
+      gradient(0,top,0,H,"#49202b","#a9563b","#311526"),ink,10);
+    g.save();g.clip(table);
+    for(let i=-7;i<=7;i++)path(`M${W/2+i*88} ${top-24}L${W/2+i*230} ${H+180}`,null,"#34101c62",5);
+    const rim=`M-205 ${H+170}L${farX} ${top-10}L${W*.753} ${top+71}`;
+    path(rim,null,"#311625",55);path(rim,null,"#cb8548",27);path(rim,null,"#6c3126",19);
+    for(let i=0;i<4;i++)oval(W*(.12+i*.235),top+32+i*34,140,82,"#270e2463");
+    g.restore();
+    sheet(P,q);
+    const reach=a=>ease(t,a-.51,a)-.68*ease(t,a+.37,a+1.03);
+    opacity(1-ease(t,3.54,3.9),()=>{
+      const a=reach(1.48),b=reach(2.27),c=reach(2.95);
+      glove((P?187:403)+71*a,(P?1150:703)+52*a,.35+.1*a,1.12,CAST[0].cloth,P?98:186,P?1022:637);
+      glove((P?426:644)+21*b,(P?1037:630)+78*b,1.01+.15*b,1.04,CAST[1].cloth,P?419:549,P?848:569);
+      glove((P?639:1123)-83*c,(P?1094:692)+72*c,2.43+.12*c,1.06,CAST[2].cloth,P?667:1182,P?899:624);
+    });
+    // Pull the near silhouette past the lens as the atlas lifts.
+    const px=(P?845:1580)-pan*.45+q*780,py=(P?1328:692)+8*sin(t*1.8);
+    puppet(3,px,py,P?1.72:1.83,t,-1,-.08+.19*ease(t,2.52,3.3));
+    glow(W*.78,321,327,"#ffdaad2b");
+  });
+  opacity(1-ease(t,3.26,3.73),()=>{
+    const b=1+.048*spring(t);
+    words("Osmanlı",P?W/2:1090,st.safe.top+(P?211:179),(P?232:200)*b,st.safe.w*.91);
+  });
+}
+
+// A short, tapered brush mark follows each advancing border. Both endpoints
+// are atlas coordinates, so the marks follow the camera and clear the type.
+const gains=[
+  [283,40,300,110],[300,100,346,190],[34,340,110,395],[528,630,552,530],
+  [920,500,860,420],[540,350,690,310]
+];
+function advanceMarks(t){
+  fronts.forEach(({start,fill},i)=>{
+    const dt=t-start;
+    if(dt<.08||dt>1.58)return;
+    const [x,y,X,Y]=gains[i];
+    const len=Math.hypot(X-x,Y-y);
+    const k=ease(dt,.08,1.19), angle=Math.atan2(Y-y,X-x);
+    opacity(ease(dt,.08,.32)*(1-ease(dt,1.19,1.58)),()=>{
+      at(x,y,1,()=>{
+        const end=lerp(32,len,k), tail=Math.max(0,end-111);
+        const p=new Path2D(`M${tail} -9Q${end-54} -15 ${end-33} -11L${end-36} -25L${end} 0L${end-36} 22L${end-32} 9Q${end-58} 6 ${tail} 10L${tail+9} 0Z`);
+        g.save();g.translate(-2,5);paint(p,"#23162f77","#23162f77",5);g.restore();
+        paint(p,ivory,ink,4);paint(p,fill,ivory,3);
+        path(`M${tail+15} -3L${end-21} -5`,null,"#fff6bf99",3);
+      },angle);
+    });
+  });
+}
+function territories(t){
+  // The outer contour is shared with the tabletop. Retire the relief and
+  // leave the survey line visible when the last red parcel is gone.
+  const lift=1-ease(t,15.98,16.79);
+  opacity(lift,()=>{
+    g.save();g.translate(-4,10);
+    polygon(outline,"#38192494","#3a20336b",9);g.restore();
+  });
+  const land=polygon(outline,gradient(170,59,496,668,"#ed495c",poland,"#a1173e"),null);
+  g.save();g.clip(land);
+  paint(land,null,"#6d133950",24);
+  paint(land,null,"#ffd693aa",11);
+  for(const f of fronts){
+    const k=ease(t,f.start,f.start+1.25);
+    if(k<=0)continue;
+    const current=k===1?f.inner:f.edge(k);
+    g.save();
+    const parcel=polygon([...f.outer,...rev(f.inner)],null,null);
+    g.clip(parcel);
+    const gain=polygon([...f.outer,...rev(current)],f.fill,f.fill,2);
+    const flash=1-ease(t,f.start+1.12,f.start+1.82);
+    if(flash>0){
+      g.clip(gain);
+      opacity(flash,()=>{
+        box(83,12,865,738,"#fff1ae30");
+        for(let x=-620;x<945;x+=14)polygon([[x,25],[x+705,730]],null,"#fff3c454",3,null,false);
+      });
+    }
+    g.restore();
+  }
+  g.restore();
+  for(const f of fronts){
+    const k=ease(t,f.start,f.start+1.25);
+    if(k<=0)continue;
+    const current=k===1?f.inner:f.edge(k);
+    // Once a subsequent partition reaches the same corner, keep the old
+    // line thin enough to read as an internal division.
+    const retired=ease(t,f.start+1.28,f.start+2.28);
+    polygon(current,null,"#462331",5-retired*2.7,null,false);
+    if(k<1){
+      g.save();g.shadowColor="#ffcb75";g.shadowBlur=12;
+      polygon(current,null,"#fff6b0",5.5,null,false);g.restore();
+    }
+  }
+  paint(land,null,"#392235",2+lift*2);
+  g.save();g.setLineDash([7,7]);paint(land,null,"#ffdc9e",2.2);g.restore();
+}
+// Loosely engraved landscape. The colours of the surrounding powers continue
+// across the former frontier, which survives as a dashed survey line.
+function inPoly(poly,x,y){
+  let c=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const [xi,yi]=poly[i],[xj,yj]=poly[j];
+    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;
+  }
+  return c;
+}
+const seas=[seaBlack,seaMarmara,seaMed,seaRed,seaGulf];
+const onSea=(x,y)=>seas.some(s=>inPoly(s,x,y));
+function drawSea(points,t,wave=true){
+  const ys=points.map(p=>p[1]),xs=points.map(p=>p[0]);
+  const y0=Math.min(...ys),y1=Math.max(...ys),x0=Math.min(...xs),x1=Math.max(...xs);
+  const shape=polygon(points,gradient(0,y0,0,y1,"#255777","#518fa0","#95ccbd"),"#395667",4);
+  g.save();g.clip(shape);
+  paint(shape,null,"#faf5c530",38);paint(shape,null,"#ffefbc91",15);
+  if(wave)for(let j=Math.floor(y0/38);j<y1/38;j++)for(let x=x0-20+((j%2)*39);x<x1;x+=78){
+    const y=j*38,xx=x+5*sin(t+j);
+    path(`M${xx} ${y}q10 8 20 0q10 8 20 0`,null,"#fff2ce66",2);
+  }
+  g.restore();
+}
+function ridge(points,seed,gap=26){
+  for(let i=1;i<points.length;i++){
+    const [ax,ay]=points[i-1],[bx,by]=points[i];
+    const n=Math.max(1,Math.round(Math.hypot(bx-ax,by-ay)/gap));
+    for(let k=0;k<=n;k++){
+      const u=k/n,x=lerp(ax,bx,u)+(seed()-.5)*14,y=lerp(ay,by,u)+(seed()-.5)*14;
+      at(x,y,.58+seed()*.46,()=>{
+        path("M-24 13L-51 22L16 18L29 13Z","#42192b4b",null);
+        path("M-30 17L-6-18L1-14L8-25L31 17L5 12L-7 16Z","#bc834d","#623d35",1.7);
+        path("M8-25L5-3L-8 15L-30 17L-6-18L1-14Z","#60302d88",null);
+        path("M8-25L20-4L10-9L4-2L-4-9L-15-5L-6-18L1-14Z",ivory,null);
+        path("M6 9L10 2L13 7",null,"#ffd784",2);
+      });
+    }
+  }
+}
+function terrain(t){
+  box(-940,-850,2800,2500,gradient(0,-250,0,950,"#b49e78","#f4ddb3","#d4ab76"));
+  const distant="#59393488";
+  polygon(habs,habsburg,distant,3);
+  polygon(rus,rusya,distant,4);
+  polygon(fra,fransa,distant,3);
+  polygon(bri,ingiliz,distant,3);
+  // Broad washes link the surrounding powers to the land they take.
+  territories(t);
+  for(const s of [seaBlack,seaMed,seaRed,seaGulf])drawSea(s,t);
+  drawSea(seaMarmara,t,false);
+  box(-890,-580,2600,1940,gradient(-230,-115,1084,785,"#2318316b","#fff3bc1e","#21162d62"));
+  // Alternating light and dark sides of a vertical fold in the paper.
+  for(const x of [-178,250,678,1106]){
+    box(x-36,-600,72,1950,gradient(x-36,0,x+36,0,"#2b111b00","#210e1d11","#fff1bf00"));
+    box(x,-600,2,1950,"#ffecba30");
+  }
+  for(const r of [nile,tigris,euphrates,danube]){
+    polygon(r,null,"#43323f61",4.5,null,false);
+    polygon(r,null,"#9bced8c2",2.1,null,false);
+  }
+  const seed=createRng(67);
+  for(const r of [rangeCarp,rangeDin,rangeBal,rangePindus,rangePontic,rangeTaurus,rangeLeb,rangeZagros,rangeHejaz])ridge(r,seed);
+  // Dune strokes on the two great deserts.
+  for(const [poly,n] of [[desL,150],[desA,120]]){
+    const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);
+    const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    for(let i=0;i<n;i++){
+      const x=x0+seed()*(x1-x0),y=y0+seed()*(y1-y0);
+      if(!inPoly(poly,x,y)||onSea(x,y))continue;
+      at(x,y,.7+seed()*.5,()=>path("M-14 0Q-6-7 0 0Q6 7 14 0",null,"#9a6a3a55",2.4));
+    }
+  }
+  // A few trees along the northern slopes.
+  for(let i=0;i<60;i++){
+    const x=seed()*900,y=seed()*330;
+    if(onSea(x,y)||inPoly(rus,x,y)&&y<80)continue;
+    for(let j=0;j<3;j++)at(x+j*12,y+seed()*10,.6+seed()*.37,()=>{
+      oval(-5,4,12,2.6,"#341f313d");
+      path("M-8 2L-3-7H-6L0-19L6-7H3L8 2ZM0 3V6","#22413875","#2c222544",1.4);
+      path("M0-18L6-7H3L8 2H0Z","#fcda7a44",null);
+    });
+  }
+  for(let x=-350;x<1480;x+=107)box(x,-660,1,1910,"#61363228");
+  for(let y=-660;y<1350;y+=107)box(-820,y,2600,1,"#61363228");
+  advanceMarks(t);
+}
+function crescentPts(R,r,d,n=26){
+  // Outer circle R at origin, inner circle r at (d,0): crescent opening towards +x.
+  const x0=(d*d+R*R-r*r)/(2*d), y0=Math.sqrt(R*R-x0*x0);
+  const a=Math.atan2(y0,x0), b=Math.atan2(y0,x0-d), pts=[];
+  for(let i=0;i<=n;i++){const u=-a-(TAU-2*a)*i/n; pts.push([R*cos(u),R*sin(u)])}
+  for(let i=0;i<=n;i++){const u=b+(TAU-2*b)*i/n; pts.push([d+r*cos(u),r*sin(u)])}
+  return pts;
+}
+function starPts(R,rot=-PI/2){
+  return Array.from({length:10},(_,i)=>{const u=rot+i*PI/5,k=i%2?R*.4:R;return [k*cos(u),k*sin(u)]});
+}
+function flag(t,w,h){
+  // One continuous sheet. The pole is pinned, the fly trails the two travelling
+  // creases. Crescent and star ride the same cloth so they fold with it.
+  const large=w>100, n=large?68:18;
+  const cloth=(u,v)=>{
+    const a=7.1*u-4.05*t,b=14*u-5.18*t+.28*v;
+    const wave=(.22+.78*u)*(.108*sin(a)+.047*sin(b))-.046*u;
+    return [w*u*(.979+.021*cos(a*.65)+.014*(v-.5)*sin(b)),
+      h*(v+wave*Math.min(1,6*u)+.021*u*v*cos(a))];
+  };
+  const row=v=>Array.from({length:n+1},(_,i)=>cloth(i/n,v));
+  const top=row(0),bottom=row(1);
+  const outline=[...top,...rev(bottom)];
+  polygon(outline,"#e30a17",null);
+  // Unit: flag height = 1, width = 1.5.
+  const map=(pts,cx,cy)=>pts.map(([x,y])=>cloth((cx+x)/1.5,.5+cy+y));
+  polygon(map(crescentPts(.25,.2,.0625,large?26:10),.5,0),"#ffffff",null);
+  polygon(map(starPts(.125),.78,0),"#ffffff",null);
+  if(!large)return;
+  const shade=g.createLinearGradient(0,0,w,0);
+  for(let j=0;j<=52;j++){
+    const u=j/52,a=7.1*u-4.05*t;
+    const turn=.26*cos(a)+.089*cos(14*u-5.18*t)+.064;
+    shade.addColorStop(u,turn>0?`rgba(51,11,41,${turn})`:`rgba(255,234,157,${-turn})`);
+  }
+  polygon(outline,shade,"#7215398f",2);
+  polygon(top,null,"#ffefbb",4,null,false);
+  polygon(row(.972),null,"#ffb18a64",2,null,false);
+  for(const u of [.012,.029,.981]){
+    polygon([cloth(u,0),cloth(u,1)],null,"#66293b54",1.8,null,false);
+  }
+  for(const v of [.052,.948])oval(...cloth(.019,v),6,6,gold,"#64332b",2);
+}
+function minaret(x,hgt,s=1){
+  at(x,0,s,()=>{
+    path(`M-6 0V${-hgt}H6V0Z`,gradient(-6,0,6,0,ivory,"#e8cfa6","#bf9877"),ink,2.5);
+    path(`M-11 ${-hgt*.72}H11L9 ${-hgt*.72+7}H-9Z`,"#b98a62",ink,2);
+    path(`M-9 ${-hgt}L0 ${-hgt-30}L9 ${-hgt}Z`,"#5d8791",ink,2.5);
+    path(`M0 ${-hgt-30}V${-hgt-38}`,null,gold,2.5);
+  });
+}
+function dome(x,y,r,c1="#7da0a7",c2="#4f7882"){
+  path(`M${x-r} ${y}Q${x-r} ${y-r*1.15} ${x} ${y-r*1.2}Q${x+r} ${y-r*1.15} ${x+r} ${y}Z`,gradient(x-r,y-r,x+r,y,c1,c2),ink,2.5);
+  path(`M${x} ${y-r*1.2}V${y-r*1.2-9}`,null,gold,2.5);
+  oval(x,y-r*1.2-11,3,3,gold,ink,1);
+}
+function castle(t){
+  // Istanbul: a mosque with a great dome, two half domes and four minarets.
+  const fall=ease(t,15.52,16.78);
+  oval(-9,4,76,14,"#2a122d73");
+  path("M-56 2L-90-17L-58-29L40-6Z","#2a122d48",null);
+  path("M-52 0V-32H52V0Z","#f3d6a0",ink,3);
+  path("M-52 0V-32H-30V0Z","#00000022",null);
+  dome(-38,-32,17,"#86a8ad","#557f89");dome(38,-32,17,"#86a8ad","#557f89");
+  dome(0,-32,30);
+  for(const [x,h,s] of [[-66,62,.9],[66,62,.9],[-80,48,.74],[80,48,.74]])minaret(x,h,s);
+  for(const x of [-14,0,14])path(`M${x-3} -2V-12Q${x} -18 ${x+3} -12V-2Z`,"#432437",ink,1.5);
+  path("M0-62V-126",null,ink,3);
+  opacity(1-ease(t,16.44,16.76),()=>at(1,-125+37*fall,1,()=>flag(t,48,32)));
+  jewel(0,0,8);
+}
+function emblem(s=1){
+  // Crescent and star on a disc, a quiet gold sigil used where the atlas
+  // needs a ruler's mark (table, palace wall).
+  at(0,0,s,()=>{
+    oval(0,0,62,62,gradient(-60,-60,60,60,"#fff4ae",gold,"#a66227"),ink,4);
+    oval(0,0,52,52,wine,ink,3);
+    polygon(crescentPts(34,28,10),ivory,ink,3);
+    polygon(starPts(13).map(([x,y])=>[x+19,y]),ivory,ink,2.5);
+  });
+}
+function world(t,P){
+  // Look north-west to Hungary, drop to the Balkans, run south to Egypt, east to
+  // Mesopotamia and then settle on Istanbul before the last cut.
+  const hung=ease(t,4.52,5.82)-ease(t,5.82,8.8);
+  const balk=ease(t,9.5,10.5)-ease(t,10.5,11.4);
+  const egy=ease(t,11.2,12.2)-ease(t,12.6,13.9);
+  const east=ease(t,14.2,15.1)-ease(t,15.1,16.0);
+  const close=ease(t,14,16.5),city=ease(t,16.44,19.35);
+  const s=1.03+.06*hung+.07*balk+.07*egy+.06*east+.03*close+(P?.59:.83)*city;
+  const k=P?.32:1;
+  const cx=(P?540:1130)+k*(70*hung+46*balk-8*egy-60*east)+s*(510-IST[0])*city;
+  const cy=(P?854:410)+80*hung+62*balk-95*egy-30*east+s*(379-IST[1])*city+36*city;
+  at(cx-510*s,cy-379*s,s,()=>{
+    terrain(t);
+    opacity(1-ease(t,16.06,16.61),()=>{
+      compass(COMPASS[0],COMPASS[1],P?.67:.8);
+      at(SHIP[0]+6*(t-5),SHIP[1]+4*sin(t*2),P?.87:.72,()=>{
+        path("M-54 0Q-5 6 51-4L29 17H-31Z","#754336","#502e2e",3);
+        path("M-5 1V-67M-41-48H-2",null,"#613731",4);
+        path("M-9-55Q-39-52-40-7L-8-13ZM0-55L42-10L0-8Z",ivory,"#744337",2);
+        path("M-4-67L-36-62L-5-56",wine,null);
+        path("M-63 22Q-33 15-9 22T48 22",null,ivory,3);
+      },.069*sin(t*2));
+    });
+    const L=(lon,lat)=>[Math.round((lon-8)*24),Math.round((52-lat)*20.5)];
+    const labels=[
+      ["Avusturya",...L(17.2,50.6),4.58,2],["Rusya",...L(41,47.2),4.58,0],
+      ["Balkan devletleri",...L(20.2,44.6),10.6,1],["Fransa",...L(13.5,28.4),11.3,1],
+      ["İngiltere",...L(28.5,23.6),11.9,1]
+    ];
+    for(const [name,x,y,start,late] of labels){
+      const fade=ease(t,start,start+.46)*(1-ease(t,late===2?10.9:late?16.1:16.37,late===2?11.3:late?16.5:16.73));
+      const px=P?Math.min(510+(st.safe.right-10-cx)/s-80,Math.max(x,510+(st.safe.left+10-cx)/s+80)):x;
+      opacity(fade,()=>words(name,px,y,P?40:name.length>12?36:43,P?240:260,"place",ivory,.13));
+    }
+    opacity(ease(t,14.7,15.1)*(1-ease(t,16.1,16.5)),()=>{
+      const a=L(40.5,32.5),b=L(38.2,34.6);
+      words("İngiltere",a[0],a[1],P?40:41,220,"place",ivory,.13);
+      words("Fransa",b[0],b[1],P?40:41,220,"place",ivory,.13);
+    });
+    const loss=ease(t,15.12,16.74);
+    const ring=ease(t,16.71,18.15);
+    opacity((1-ring)*loss,()=>oval(IST[0],IST[1],9+118*ring,9+118*ring,null,"#fff4c6",3));
+    at(IST[0],IST[1],.74*(1-.14*loss),()=>castle(t));
+    opacity(ease(t,4.54,4.77)*(1-ease(t,18.64,18.87)),()=>words("İstanbul",IST[0]-6,IST[1]+44,P?37:36,168,"city"));
+    opacity(ease(t,4.55,4.94)*(1-ease(t,9.12,9.46)),()=>{
+      at(ANAT[0]+12,ANAT[1]-70-18*ease(t,9.12,9.46),.9,()=>emblem(.7));
+      words("Osmanlı",ANAT[0]+14,ANAT[1]+4,40,289,"place");
+    });
+    opacity(ease(t,16.9,17.3)*(1-ease(t,18.64,18.87)),()=>words("Anadolu",ANAT[0],ANAT[1],P?42:44,260,"place"));
+  });
+}
+function caption(i,y){
+  if(noCap)return;
+  const {isPortrait:P}=st;
+  const lines=P?captions[i].lines:[captions[i].text];
+  lines.forEach((line,j)=>words(line,st.W/2,y+j*75,P?51:i===4?48:39,st.safe.w-26,"caption",ivory,.09));
+}
+function ruler(t,W,H,P,index){
+  const S=st.safe, y=S.bottom-(P?88:69);
+  const span=P?S.w-168:S.w*.66, left=(W-span)/2;
+  const top=y-(P?302:104);
+  box(0,top-25,W,25,gradient(0,top-25,0,top,"#1f0d2100","#1f0d217a"));
+  box(0,top,W,H-top,gradient(0,top,0,H,"#542432","#291725","#170f1b"));
+  box(0,top,W,7,gradient(0,0,W,0,"#a26741","#ffe197",gold,"#ffedb5","#aa6439"));
+  box(0,top+12,W,1.8,"#ffdf9059");
+  // Inlaid ends of the timeline ruler.
+  for(const side of [-1,1])at(W/2+side*(span/2+40),y,P?.37:1,()=>{
+    path("M0 0H201M10 0Q29-6 43-16Q73 6 103-14C143-38 154-9 130-8M109-5L185-6M46 0Q76 24 104 0",null,"#d8955c99",2.3);
+    path("M189 0L218-6L239 0L218 6Z","#eec77c",null);
+  },0,side);
+  const progress=[5.1,10,14.52,18.66].reduce((p,start)=>p+ease(t,start-.65,start),-1);
+  box(left,y-2,span,4,"#92705c");box(left,y-2,span*Math.max(0,progress)/3,4,gold);
+  for(let i=0;i<=36;i++){
+    const h=i%3?5:9;
+    box(left+i*span/36-1,y-h,2,h*2,i/12<=progress?gold:"#ad8474");
+  }
+  glow(left+span*Math.max(0,progress)/3,y,46+4*cos(5*t),"#ffba49b9");
+  chapters.slice(1).forEach(({year},i)=>{
+    const active=i===(t>18.57?3:index-1),x=left+i*span/3;
+    at(x,y,active?1.16:.83,()=>{
+      box(-11,-11,22,22,active?"#ffde82":"#99725c");box(-7,-7,14,14,active?wine:ink);
+      if(active)oval(0,0,3,3,ivory);
+    },PI/4);
+    words(String(year),x,y+(P?62:48),P?47:38,155,"year",active?"#ffdb77":ivory,.065);
+  });
+  caption(index,y-(P?206:44));
+}
+function chapter(t,W,H,P,index){
+  const ch=chapters[index], S=st.safe, dt=t-ch.start;
+  const [first,second]=ch.title.split(" ");
+  const a=1-ease(t,ch.end-.26,ch.end);
+  const x=P?S.left+121:281,y=P?S.top+168:index===3?658:607;
+  const kind=[0,1,2,3][index];
+  // Portrait moves the speaker and heading above the atlas. In wide format
+  // the speaker stands in the left margin, overlapping the walnut rail.
+  if(P){
+    box(0,0,W,530,gradient(0,0,0,530,"#251523b5","#25152376","#25152300"));
+  }else{
+    box(0,0,596,H,gradient(0,0,596,0,"#20132acd","#2111276e","#27112100"));
+  }
+  // Slide the paper figures as opaque cutouts, so their construction
+  // lines don't show through during the chapter dissolves.
+  const k=spring(dt-(index===1?.11:0),{stiffness:152,damping:18});
+  const exit=Math.min(ch.end,18.87);
+  const slide=1-k+ease(t,exit-.31,exit);
+  g.save();
+  g.globalAlpha=1;
+  if(P){
+    at(x-slide*410,y,1,()=>{
+      oval(0,0,168,168,"#492532",ink,5);
+      oval(0,0,158,158,gradient(0,-152,0,151,"#621735","#bf4850"),gold,12);
+      for(let j=0;j<44;j++)oval(158*cos(j*TAU/44),158*sin(j*TAU/44),3,3,"#fff2bd");
+      const p=new Path2D();p.arc(0,0,153,0,TAU);g.clip(p);
+      puppet(kind,0,37+5*sin(t*2),index===3?.84:.98,t,1,index===3?-.18:.1);
+    });
+  }else{
+    g.save();g.beginPath();g.rect(0,0,W,S.bottom-172);g.clip();
+    puppet(kind,x-slide*550,y+9*sin(t*2),index===3?1.32:1.55,t,1,index===3?-.18:.1);
+    g.restore();
+  }
+  g.restore();
+  opacity(a,()=>{
+    const tx=P?670:315;
+    const rise=(1-k)*52;
+    words(first,tx,S.top+(P?116:104)+rise,P?127:111,P?602:381);
+    words(second,tx,S.top+(P?239:208)+rise,P?117:99,P?602:381);
+  });
+  ruler(t,W,H,P,index);
+}
+
+// Istanbul at daybreak. Three planes of rooftops, an animated Turkish flag and
+// the Galata Tower replace the survey lines.
+function skyline(W,y,u){
+  const seed=createRng(174);
+  const haze=gradient(0,-312,0,0,"#87516a","#c7745b","#ffc275");
+  let last=-190;
+  for(let x=-64-u*16;x<W+90;x+=36+seed()*58){
+    const h=48+seed()*109, style=seed();
+    at(x,y,1,()=>{
+      box(0,-h,93,h+88,haze);
+      path(`M-5 -${h}L29 -${h+41}H68L98 -${h}Z`,haze,null);
+      if(style<.4||x-last<187)return;
+      last=x;
+      at(40,-h,.61+style*.36,()=>{
+        if(style>.8){
+          // a lone minaret
+          path("M-7 0V-150H7V0Z",haze,null);
+          path("M-14-120H14V-110H-14Z",haze,null);
+          path("M-10-150L0-205L10-150Z",haze,null);
+        }else{
+          // domed mosque with two minarets
+          path("M-46 0V-52Q-46-130 0-132Q46-130 46-52V0Z",haze,null);
+          path("M-60 0V-120H-50V0ZM50 0V-120H60V0Z",haze,null);
+          path("M-64-120L-55-170L-46-120ZM46-120L55-170L64-120Z",haze,null);
+          oval(0,-142,5,5,haze);
+          path("M-78 0Q-78-50-46-50V0ZM78 0Q78-50 46-50V0Z",haze,null);
+        }
+        for(const i of [-11,0,11])box(i-2,-40,4,15,"#ffd599");
+      });
+    });
+  }
+}
+function roofs(W,H,ground,t,layer){
+  const seed=createRng(10+layer);
+  const s=[.48,.89,1.32][layer];
+  const roofs=["#a4524a","#813045","#542037","#b63639"];
+  const walls=["#f9b56e","#df8160","#f8cc8f","#a96051"];
+  for(let x=-330-t*layer*21;x<W+360;){
+    const w=118+seed()*116, h=104+seed()*204;
+    at(x,ground-h*s,s,()=>{
+      const wall=walls[Math.floor(4*seed())],roof=roofs[Math.floor(4*seed())];
+      const hRoof=65+seed()*74;
+      const front=w*.72, eave=-hRoof;
+      box(0,0,w,1100,gradient(0,0,0,345,wall,"#863d44","#391932"));
+      box(front,0,w-front,1100,"#420e356c");
+      polygon([[0,0],[w,0],[w,48],[front,17],[0,27]],"#4e122763",null);
+      polygon([[-7,0],[20,eave],[front-13,eave],[front,0]],gradient(0,eave,0,0,roof,"#642337"),"#482032",3);
+      polygon([[front-13,eave],[w+6,0],[front,0]],"#451933","#482032",3);
+      path(`M-7 0L20 ${eave}H${front-13}L${w+6} 0`,null,"#ffd394",3.6);
+      for(let a=1;a<6;a++)box(-4+4*a,a*eave/6,front-6*a,1.6,"#ffb9725e");
+      box(w*.49,eave-18,19,52,"#663046");box(w*.49,eave-18,6,52,"#bf684a");
+      box(w*.49-3,eave-21,25,6,wall);
+      if(w>149){
+        at(w*.28,eave*.39,.86,()=>{
+          path("M-16 31V-1L0-22L16-1V31Z","#ce7854","#512136",3);
+          path("M-21 1L0-25H19L39 2L20 0L0-17Z","#551831","#ffb677",2);
+          path("M16-2L36 3L40 31H16Z","#6c2b38",null);
+          box(-8,2,15,21,"#442136");box(-6,4,5,15,"#fdb276");
+        });
+      }
+      for(let j=0;j<5;j++)for(let i=21;i<w-20;i+=43){
+        const lit=seed()>.65;
+        if(i+20>front&&i<front)continue;
+        const wy=34+j*67;
+        box(i,wy,21,37,"#472038");
+        box(i+3,wy+2,6,29,lit?"#ffdf94":"#a97761");
+        if(lit)box(i+12,wy+2,6,29,"#f5a855");
+        box(i,wy+12,21,3,"#663037");
+        box(i-3,wy+35,27,4,"#ffcb88");
+      }
+    });
+    x+=w*s;
+  }
+}
+function tower(t){
+  // Galata Tower: a stone drum, an open gallery and a cone with a lantern.
+  path("M-96 513V-60H96V513",gradient(-96,0,60,0,"#efc593","#c98a62","#a35f48"),ink,6);
+  box(54,-58,38,570,"#803545");
+  box(-95,-58,9,570,"#ffcb6d");
+  for(const y of [40,150,270,390]){
+    box(-96,y,192,12,"#7a3a4a66");
+    for(let i=0;i<5;i++)box(-70+i*35,y+34,8,26,"#4a1f33");
+  }
+  path("M-122-60H122L108-30H-108Z","#a7653f",ink,5);
+  path("M-112-60V-34M-84-60V-34M-56-60V-34M-28-60V-34M0-60V-34M28-60V-34M56-60V-34M84-60V-34M112-60V-34",null,"#5a2a2c",3);
+  path("M-76-60V-160H76V-60Z",gradient(-76,0,76,0,"#e5b987","#bf7f58","#9a5a46"),ink,5);
+  for(const x of [-44,0,44])path(`M${x-9} -78v-48q9-18 18 0v48Z`,"#4a1f33","#ffc886",3);
+  path("M-96-160H96L84-146H-84Z","#a7653f",ink,4);
+  path("M-84-146L0-318L84-146Z","#3f6f69",ink,5);
+  path("M-84-146L0-318L-14-146Z","#6a9b89",null);
+  path("M0-318V-350",null,gold,5);
+  oval(0,-322,8,8,gold,ink,2);
+  oval(0,-360,10,10,gold,ink,2);
+  for(const x of [-65,0,65])for(const y of [211,368])at(x,y,1,()=>{
+    path("M-14 0V-51Q0-81 14-51V0Z","#50283b","#ffc886",5);
+    box(-1,-53,2,53,gold);
+  });
+}
+function finale(t,W,H,P){
+  const u=ease(t,19.16,23.94),S=st.safe;
+  const sky=gradient(0,0,0,H,"#245274","#7599ab","#ffcc88","#f48652","#592039");
+  box(0,0,W,H,sky);
+  const sunX=W*(P?.556:.676)-29*u, sunY=H*(.692-.147*u),radius=P?137:157;
+  const rays=gradient(0,-sunY,0,0,"#ffedb210","#ffeaa96b");
+  for(let i=0;i<15;i++)at(sunX,sunY,1,()=>{
+    path("M0 0L-144-2400H144Z",rays,null);
+  },TAU*i/15+u*.174);
+  g.save();g.globalCompositeOperation="screen";
+  glow(sunX,sunY,742,"#ffac38bc");
+  glow(sunX,sunY,394,"#ffe17bcf");
+  g.restore();
+  oval(sunX,sunY,radius,radius,gradient(0,sunY-radius,0,sunY+radius,"#fffef2","#fff6bb","#ffc262"));
+  const r=createRng(182);
+  for(let i=0;i<12;i++){
+    const x=r()*W-125+u*(i%2?61:96), y=(.26+r()*.38)*H;
+    at(x,y,.65+r(),()=>{
+      path("M-190 8Q-184-8-120-10Q-66-60-29-41Q52-107 94-16Q158-16 183 8Z","#fff8db65",null);
+    });
+  }
+  // Keep the flock in the strip of sky between the title and the roofs.
+  for(let i=0;i<5;i++){
+    const x=(P?732:1338)+[0,97,-93,166,-170][i]-(t-19)*(P?57:24);
+    const y=(P?581:442)+[0,42,37,-13,61][i]-u*(P?37:44);
+    at(x,y,.6+.25*cos(i*1.6),()=>{
+      const h=16*sin(5*t+i)-13;
+      path(`M-32 ${h}Q-6 -7 0 3Q9-10 32 ${h}`,null,"#4e2b40",5);
+    },-.2);
+  }
+  // Track with the hoist. Near roofs move faster than the distant skyline.
+  skyline(W,H*.75+12*u,u);
+  box(0,H*.59,W,H*.22,gradient(0,H*.59,0,H*.8,"#ff9a4d00","#ffca778c"));
+  st.useCamera({zoom:1+.076*u,y:-28*u,x:22*u},()=>{
+    roofs(W,H,H*.786,u,0);
+    box(0,H*.58,W,H*.42,gradient(0,H*.58,0,H,"#ffa57200","#ffbf6b7a"));
+    roofs(W,H,H*.962,u,1);
+    g.save();g.globalCompositeOperation="screen";
+    glow(sunX,sunY,420,"#ffa4459c");
+    g.restore();
+    at(P?864:1569,P?1245:755,P?1.04:.933,()=>tower(t));
+    roofs(W,H,H*1.23,u,2);
+    const x=P?197:407,y=P?654:433;
+    const rise=(1-ease(t,19.36,21.55))*(P?538:281);
+    at(x,y,P?1.04:.99,()=>{
+      box(-13,0,26,H,"#392231");box(-8,0,7,H,gold);
+      box(-5,0,3,H,"#ffeba9");
+      path("M-19 3V1640M19 3V1640",null,"#361822",2);
+      jewel(0,-9,25);
+      const w=P?506:638,h=w/1.5;
+      for(const v of [.052,.948]){
+        const ring=rise+26+h*v;
+        path(`M-20 ${ring}H23`,null,"#532030",12);
+        path(`M-20 ${ring-2}H23`,null,"#ffde94",5);
+      }
+      at(12,rise+26,1,()=>flag(t,w,h));
+    });
+  });
+  opacity(ease(t,19.24,19.61),()=>box(0,H*.75,W,H*.25,gradient(0,H*.75,0,H,"#1c122000","#261021ba","#180e1aea")));
+  if(t<19.47)return;
+  const ty=S.top+(P?185:132);
+  const chime=1-spring(t-19.47,{stiffness:136,damping:19});
+  opacity(ease(t,19.47,19.7),()=>words("1923",W/2,ty+chime*29,P?204:151,S.w*.72,"year","#fff4cf"));
+  opacity(ease(t,19.59,19.9),()=>words("Cumhuriyet",W/2,ty+(P?144:127)+chime*42,P?130:124,S.w-30));
+  opacity(ease(t,19.59,19.88),()=>caption(4,S.bottom-(P?99:24)));
+}
+st.start((t,stage)=>{
+  const {W,H,isPortrait:P}=stage;
+  const index=chapters.findLastIndex(ch=>t>=ch.start);
+  g.save();g.lineJoin="round";g.lineCap="round";
+  if(t<4.73) court(t,W,H,P);
+  if(t>=4.36&&t<19.52){
+    g.save();
+    if(t<4.73){
+      const iris=new Path2D();
+      iris.arc(P?540:1130,P?854:410,1500*ease(t,4.36,4.73),0,TAU);g.clip(iris);
+    }
+    world(t,P);
+    g.restore();
+    if(index>=1&&index<=3)opacity(ease(t,4.61,4.84)*(1-ease(t,18.64,18.87)),()=>chapter(t,W,H,P,index));
+  }
+  if(t<3.7&&!noCap){
+    opacity(ease(t,.34,.75)*(1-ease(t,3.15,3.64)),()=>{
+      box(0,H*.76,W,H*.24,gradient(0,H*.76,0,H,"#1e0d1b00","#1e0d1ba6","#1e0d1bee"));
+      caption(0,stage.safe.bottom-(P?99:24));
+    });
+  }
+  if(t>=18.88){
+    // A sweep of red and white becomes the cloth above the city.
+    const p=ease(t,18.88,19.52), y=H+230-(H+540)*p;
+    g.save();g.beginPath();g.moveTo(0,y);g.bezierCurveTo(W*.35,y-289,W*.68,y+235,W,y-81);
+    g.lineTo(W,H);g.lineTo(0,H);g.closePath();g.clip();
+    finale(t,W,H,P);
+    if(p<1){
+      const d=`M0 ${y}C${W*.35} ${y-289} ${W*.68} ${y+235} ${W} ${y-81}`;
+      path(d,null,wine,315);path(d,null,ivory,152);
+    }
+    g.restore();
+  }
+  const vignette=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.hypot(W,H)*.55);
+  vignette.addColorStop(0,"#1f0e1600");vignette.addColorStop(1,"#2009204a");
+  box(0,0,W,H,vignette);box(0,0,W,H,paper);
+  g.restore();
+});
+</script>
+</body>
+</html>
