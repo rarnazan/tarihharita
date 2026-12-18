@@ -5,10 +5,20 @@ motorunun `nation-animated-chronicle` stilinden uyarlandı. Görüntülerin tama
 
 - `osmanli/index.html`: sahne dosyası (bölümler, altyazılar, harita, karakterler)
 - `osmanli/out/`: render edilmiş MP4 ve poster
-- `build/`: haritayı ve sahneyi üreten kaynaklar (`gen-geo.mjs` enlem-boylamdan atlas koordinatı üretir, `assemble.py` parçaları birleştirir)
+- `build/`: haritayı ve sahneyi üreten kaynaklar (`build-maps.mjs` gerçek sınır verisinden katman üretir, `assemble.py` parçaları birleştirir, `gen-geo.mjs` dağ ve nehir koordinatlarını üretir)
 
 Bölümler: Osmanlı · 1699 Karlofça · 1878 Berlin Kongresi · 1918 Mondros · 1923 Cumhuriyet.
-Sınırlar şematiktir; tarihleri yayınlamadan önce kaynaklardan doğrulayın.
+Harita artık gerçek tarihsel sınır verisinden üretilir; her bölümde kaybedilen alanlar alıcı devletin renginde, gerçek kıyı çizgisi üzerinde görünür. Alttaki panelde canlı geri sayım (m:ss ve boşalan halka) vardır.
+
+## Veri kaynakları
+
+- Sınırlar: [aourednik/historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0; yazarı sınırların yaklaşık olduğunu ve akademik kullanımdan önce doğrulanması gerektiğini belirtir)
+- Kıyı çizgisi: [Natural Earth](https://www.naturalearthdata.com/) 50m land (kamu malı)
+- Olaylar: Karlofça 1699, Berlin Kongresi 1878, Mondros 30 Ekim 1918, Sevr 1920, Lozan 24 Temmuz 1923, Cumhuriyet 29 Ekim 1923
+
+`build/maps.js`, GPL-3.0 verisinden türetilmiştir. Bu depoyu yayınlamadan önce lisansı buna göre seçin.
+Tarihsel adımlar: 1600→1700 (Karlofça), 1815→1880 (Balkanlar, Kars/Batum, Cezayir), 1880→1914 (Mısır, Libya, Tunus, Balkan Savaşları), 1914→1920 (mandalar), 1938 Türkiye (geri kazanılan Doğu Trakya ve Doğu Anadolu).
+Berlin Kongresi bölümü 1878 ile 1913 arası kayıpları tek sahnede toplar.
 
 ## Konuya göre kıyafet (`CAST`)
 

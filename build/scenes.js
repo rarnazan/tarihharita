@@ -86,8 +86,8 @@ function world(t,P){
   const hung=ease(t,4.52,5.82)-ease(t,5.82,8.8);
   const balk=ease(t,9.5,10.5)-ease(t,10.5,11.4);
   const egy=ease(t,11.2,12.2)-ease(t,12.6,13.9);
-  const east=ease(t,14.2,15.1)-ease(t,15.1,16.0);
-  const close=ease(t,14,16.5),city=ease(t,16.44,19.35);
+  const east=ease(t,14.2,15.1)-ease(t,15.1,16.0)+.6*ease(t,16.4,17.2)-.6*ease(t,17.9,18.6);
+  const close=ease(t,14,16.5),city=ease(t,17.9,19.35);
   const s=1.03+.06*hung+.07*balk+.07*egy+.06*east+.03*close+(P?.59:.83)*city;
   const k=P?.32:1;
   const cx=(P?540:1130)+k*(70*hung+46*balk-8*egy-60*east)+s*(510-IST[0])*city;
@@ -107,8 +107,8 @@ function world(t,P){
     const L=(lon,lat)=>[Math.round((lon-8)*24),Math.round((52-lat)*20.5)];
     const labels=[
       ["Avusturya",...L(17.2,50.6),4.58,2],["Rusya",...L(41,47.2),4.58,0],
-      ["Balkan devletleri",...L(20.2,44.6),10.6,1],["Fransa",...L(13.5,28.4),11.3,1],
-      ["İngiltere",...L(28.5,23.6),11.9,1]
+      ["Balkan devletleri",...L(25.2,43.6),10.4,1],["Fransa",...L(9.6,33.2),10.9,1],
+      ["İtalya",...L(16.5,29.3),12.6,1],["İngiltere",...L(30.2,25.6),12.4,1]
     ];
     for(const [name,x,y,start,late] of labels){
       const fade=ease(t,start,start+.46)*(1-ease(t,late===2?10.9:late?16.1:16.37,late===2?11.3:late?16.5:16.73));
@@ -116,19 +116,19 @@ function world(t,P){
       opacity(fade,()=>words(name,px,y,P?40:name.length>12?36:43,P?240:260,"place",ivory,.13));
     }
     opacity(ease(t,14.7,15.1)*(1-ease(t,16.1,16.5)),()=>{
-      const a=L(40.5,32.5),b=L(38.2,34.6);
+      const a=L(43.2,32.2),b=L(37.4,35.4);
       words("İngiltere",a[0],a[1],P?40:41,220,"place",ivory,.13);
       words("Fransa",b[0],b[1],P?40:41,220,"place",ivory,.13);
     });
     const loss=ease(t,15.12,16.74);
-    const ring=ease(t,16.71,18.15);
-    opacity((1-ring)*loss,()=>oval(IST[0],IST[1],9+118*ring,9+118*ring,null,"#fff4c6",3));
+    const ring=ease(t,18.25,19.3);
+    if(ring>0)opacity(1-ring,()=>oval(IST[0],IST[1],9+160*ring,9+160*ring,null,"#fff4c6",3));
     at(IST[0],IST[1],.74*(1-.14*loss),()=>castle(t));
     opacity(ease(t,4.54,4.77)*(1-ease(t,18.64,18.87)),()=>words("İstanbul",IST[0]-6,IST[1]+44,P?37:36,168,"city"));
     opacity(ease(t,4.55,4.94)*(1-ease(t,9.12,9.46)),()=>{
       at(ANAT[0]+12,ANAT[1]-70-18*ease(t,9.12,9.46),.9,()=>emblem(.7));
       words("Osmanlı",ANAT[0]+14,ANAT[1]+4,40,289,"place");
     });
-    opacity(ease(t,16.9,17.3)*(1-ease(t,18.64,18.87)),()=>words("Anadolu",ANAT[0],ANAT[1],P?42:44,260,"place"));
+    opacity(ease(t,18.0,18.4)*(1-ease(t,18.64,18.87)),()=>words("Anadolu",ANAT[0],ANAT[1],P?42:44,260,"place"));
   });
 }
